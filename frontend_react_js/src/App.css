@@ -1,104 +1,263 @@
-/* CSS Variables for Theme Management */
+/* Ocean Professional (Classic) Theme */
 :root {
-  /* Light theme colors */
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8f9fa;
-  --text-primary: #282c34;
-  --text-secondary: #61dafb;
-  --border-color: #e9ecef;
-  --button-bg: #007bff;
-  --button-text: #ffffff;
-}
+  --primary: #1e3a8a;
+  --secondary: #f59e0b;
+  --success: #059669;
+  --error: #dc2626;
 
-[data-theme="dark"] {
-  /* Dark theme colors */
-  --bg-primary: #1a1a1a;
-  --bg-secondary: #282c34;
-  --text-primary: #ffffff;
-  --text-secondary: #61dafb;
-  --border-color: #404040;
-  --button-bg: #0056b3;
-  --button-text: #ffffff;
+  --background: #f3f4f6;
+  --surface: #ffffff;
+  --text: #111827;
+
+  --muted: #6b7280;
+  --border: #e5e7eb;
+
+  --shadow: 0 10px 25px rgba(17, 24, 39, 0.08);
+  --radius: 14px;
 }
 
 .App {
-  text-align: center;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
   min-height: 100vh;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  background: var(--background);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 16px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 28px;
 }
 
-.App-header {
-  background-color: var(--bg-secondary);
-  min-height: 100vh;
+.header {
+  margin-bottom: 22px;
+  text-align: left;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 8px 0 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.converter {
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap; /* ensures wrap/stack on small widths */
+}
+
+.field {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.field-amount {
+  flex: 1 1 220px;
+  min-width: 220px;
+}
+
+.field-currency {
+  flex: 0 1 170px;
+  min-width: 150px;
+}
+
+.field-swap {
+  flex: 0 0 auto;
+  min-width: auto;
   align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: var(--text-primary);
-  transition: background-color 0.3s ease;
-  position: relative;
 }
 
-.App-link {
-  color: var(--text-secondary);
-  transition: color 0.3s ease;
+.field-converted {
+  flex: 1 1 220px;
+  min-width: 220px;
 }
 
-.theme-toggle {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  background-color: var(--button-bg);
-  color: var(--button-text);
-  border: none;
-  border-radius: 8px;
-  padding: 10px 20px;
+.field-action {
+  flex: 0 0 auto;
+  min-width: 140px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.label-hidden {
+  visibility: hidden;
+}
+
+.input,
+.select {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.input::placeholder {
+  color: #9ca3af;
+}
+
+.input:focus,
+.select:focus {
+  border-color: rgba(30, 58, 138, 0.5);
+  box-shadow: 0 0 0 4px rgba(30, 58, 138, 0.12);
+}
+
+.input-error {
+  border-color: rgba(220, 38, 38, 0.7);
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12);
+}
+
+.help {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 16px;
+}
+
+.output {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px dashed rgba(30, 58, 138, 0.35);
+  background: rgba(30, 58, 138, 0.04);
+  padding: 0 12px;
   font-size: 14px;
   font-weight: 600;
+  color: var(--text);
+}
+
+.btn {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: transform 120ms ease, box-shadow 150ms ease, background-color 150ms ease,
+    opacity 150ms ease;
+  user-select: none;
 }
 
-.theme-toggle:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-  opacity: 0.9;
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
-.theme-toggle:active {
-  transform: translateY(0);
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(30, 58, 138, 0.18);
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(30, 58, 138, 0.22);
+}
+
+.btn-swap {
+  width: 44px;
+  padding: 0;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #7c4a00;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.btn-swap:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 18px rgba(245, 158, 11, 0.18);
+}
+
+.messages {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.alert {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.alert-error {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.08);
+  color: #7f1d1d;
+}
+
+.alert-warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #7c4a00;
+}
+
+.alert-info {
+  border-color: rgba(30, 58, 138, 0.35);
+  background: rgba(30, 58, 138, 0.06);
+  color: #1e3a8a;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Small screens: stack more naturally */
+@media (max-width: 640px) {
+  .card {
+    padding: 18px;
   }
-  to {
-    transform: rotate(360deg);
-  }
-}
 
-/* Responsive design for mobile */
-@media (max-width: 768px) {
-  .theme-toggle {
-    top: 10px;
-    right: 10px;
-    padding: 8px 16px;
-    font-size: 12px;
+  .page {
+    padding-top: 28px;
+  }
+
+  .field-amount,
+  .field-converted {
+    min-width: 100%;
+  }
+
+  .field-action {
+    min-width: 100%;
+  }
+
+  .btn-primary {
+    width: 100%;
   }
 }

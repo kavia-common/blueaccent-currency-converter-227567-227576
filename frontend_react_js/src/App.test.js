@@ -1,8 +1,13 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { render, screen } from "@testing-library/react";
+import App from "./App";
 
-test('renders learn react link', () => {
+test("renders converter controls with accessible labels", () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+
+  expect(screen.getByLabelText(/amount/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^from$/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^to$/i)).toBeInTheDocument();
+
+  expect(screen.getByRole("button", { name: /swap/i })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /convert/i })).toBeInTheDocument();
 });
