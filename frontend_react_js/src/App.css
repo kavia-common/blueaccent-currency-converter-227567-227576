@@ -62,11 +62,12 @@
 
 .row {
   display: flex;
-  align-items: flex-end;
+  align-items: center; /* vertical centering across all controls */
   gap: 12px;
-  flex-wrap: wrap; /* ensures wrap/stack on small widths */
+  flex-wrap: wrap; /* responsive wrapping on narrow screens */
 }
 
+/* Ensure each control block aligns nicely with consistent baseline spacing */
 .field {
   display: flex;
   flex-direction: column;
@@ -74,6 +75,10 @@
   min-width: 160px;
 }
 
+/* Single-row layout sizing:
+   - Amount and Converted can grow
+   - selects and buttons stay compact
+*/
 .field-amount {
   flex: 1 1 220px;
   min-width: 220px;
@@ -90,16 +95,17 @@
   align-items: center;
 }
 
-.field-converted {
-  flex: 1 1 220px;
-  min-width: 220px;
-}
-
 .field-action {
   flex: 0 0 auto;
   min-width: 140px;
 }
 
+.field-converted {
+  flex: 1 1 220px;
+  min-width: 220px;
+}
+
+/* Keep labels readable while maintaining single-row polish */
 .label {
   font-size: 12px;
   font-weight: 600;

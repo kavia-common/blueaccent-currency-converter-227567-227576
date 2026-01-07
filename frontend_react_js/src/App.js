@@ -6,7 +6,9 @@ import "./App.css";
  * - Fetch endpoint precedence:
  *   1) REACT_APP_API_BASE (assumed to expose GET /latest?base=USD)
  *   2) REACT_APP_BACKEND_URL (assumed to expose GET /latest?base=USD)
- *   3) public fallback: https://api.exchangerate.host/latest?base=USD
+ *   3) public fallback (no keys):
+ *      a) Prefer Frankfurter: https://api.frankfurter.app/latest?from=USD
+ *      b) Fallback to ExchangeRate-API: https://open.er-api.com/v6/latest/USD
  * - Cache last-good rates in localStorage with TTL (default 60 minutes).
  * - If network fetch fails, attempt to use stale cache (and show a visible warning).
  * - If nothing available, show an error state.
@@ -60,7 +62,7 @@ function getApiBaseUrl() {
     (process.env.REACT_APP_BACKEND_URL && process.env.REACT_APP_BACKEND_URL.trim()) ||
     "";
 
-  return fromEnv.replace(/\/+$/, ""); // trim trailing slash
+  return fromEnv.replace(/\/*$/, ""); // trim trailing slash
 }
 
 function buildLatestUrl(baseCurrency) {
@@ -69,8 +71,60 @@ function buildLatestUrl(baseCurrency) {
     // Convention: both env-provided endpoints expected to support this shape.
     return `${apiBase}/latest?base=${encodeURIComponent(baseCurrency)}`;
   }
-  // CORS-friendly fallback
-  return `https://api.exchangerate.host/latest?base=${encodeURIComponent(baseCurrency)}`;
+
+  // Prefer Frankfurter (no API key). It uses `from` as base.
+  return `https://api.frankfurter.app/latest?from=${encodeURIComponent(baseCurrency)}`;
+}
+
+function buildExchangeRateApiFallbackUrl(baseCurrency) {
+  // ExchangeRate-API free endpoint, no key required.
+  return `https://open.er-api.com/v6/latest/${encodeURIComponent(baseCurrency)}`;
+}
+
+/**
+ * PUBLIC_INTERFACE
+ * Normalizes an upstream response payload into { base, rates, fetchedAt }.
+ *
+ * Supports:
+ * - Env endpoint convention: { base, rates, date }
+ * - Frankfurter: { amount, base, date, rates }
+ * - ExchangeRate-API: { result, base_code, time_last_update_utc, rates }
+ */
+function normalizeRatesPayload(data, baseCurrency) {
+  /** This is a public function. */
+  // Env/custom backend (best-effort)
+  if (data && typeof data === "object" && data.base && data.rates) {
+    return {
+      base: data.base,
+      rates: data.rates,
+      fetchedAt: data.date || data.time_last_update_utc || null,
+    };
+  }
+
+  // Frankfurter
+  if (data && typeof data === "object" && data.base && data.rates) {
+    return {
+      base: data.base,
+      rates: data.rates,
+      fetchedAt: data.date || null,
+    };
+  }
+
+  // ExchangeRate-API
+  if (data && typeof data === "object" && data.base_code && data.rates) {
+    return {
+      base: data.base_code,
+      rates: data.rates,
+      fetchedAt: data.time_last_update_utc || null,
+    };
+  }
+
+  // Last resort: assume `rates` exists and base is what we asked for
+  return {
+    base: baseCurrency,
+    rates: data?.rates || {},
+    fetchedAt: data?.date || null,
+  };
 }
 
 function nowMs() {
@@ -133,53 +187,63 @@ async function fetchRatesWithCache(baseCurrency, ttlMs = DEFAULT_TTL_MS) {
     };
   }
 
-  const url = buildLatestUrl(baseCurrency);
+  const apiBase = getApiBaseUrl();
+  const primaryUrl = buildLatestUrl(baseCurrency);
 
-  try {
-    const res = await fetch(url, { method: "GET" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+  // When using public fallback, try Frankfurter first then ExchangeRate-API.
+  const candidateUrls = apiBase
+    ? [primaryUrl]
+    : [primaryUrl, buildExchangeRateApiFallbackUrl(baseCurrency)];
 
-    // Normalize: exchangerate.host returns { base, rates, date, ... }
-    const normalized = {
-      base: data?.base || baseCurrency,
-      rates: data?.rates || {},
-      fetchedAt: data?.date || null,
-      timestamp: nowMs(),
-      source: getApiBaseUrl() ? "env" : "public",
-      url,
-    };
+  for (const url of candidateUrls) {
+    try {
+      const res = await fetch(url, { method: "GET" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
 
-    if (!isRatesPayloadValid(normalized)) {
-      throw new Error("Invalid rates payload");
-    }
-
-    writeRatesCache(normalized);
-    return {
-      ratesPayload: normalized,
-      usedCache: false,
-      isStale: false,
-      message: "",
-    };
-  } catch (err) {
-    // Network/API error: use stale cache if available.
-    if (cacheHasBase) {
-      return {
-        ratesPayload: cache,
-        usedCache: true,
-        isStale: true,
-        message: "Network error — using cached rates (may be stale).",
+      const normalizedCore = normalizeRatesPayload(data, baseCurrency);
+      const normalized = {
+        base: normalizedCore.base || baseCurrency,
+        rates: normalizedCore.rates || {},
+        fetchedAt: normalizedCore.fetchedAt || null,
+        timestamp: nowMs(),
+        source: apiBase ? "env" : url.includes("frankfurter") ? "frankfurter" : "exchangerate-api",
+        url,
       };
-    }
 
+      if (!isRatesPayloadValid(normalized)) {
+        throw new Error("Invalid rates payload");
+      }
+
+      writeRatesCache(normalized);
+      return {
+        ratesPayload: normalized,
+        usedCache: false,
+        isStale: false,
+        message: "",
+      };
+    } catch {
+      // Continue to next candidate, if any.
+    }
+  }
+
+  // Network/API error: use stale cache if available.
+  if (cacheHasBase) {
     return {
-      ratesPayload: null,
-      usedCache: false,
-      isStale: false,
-      message:
-        "Unable to load exchange rates right now. Please try again later (no cached rates available).",
+      ratesPayload: cache,
+      usedCache: true,
+      isStale: true,
+      message: "Network error — using cached rates (may be stale).",
     };
   }
+
+  return {
+    ratesPayload: null,
+    usedCache: false,
+    isStale: false,
+    message:
+      "Unable to load exchange rates right now. Please try again later (no cached rates available).",
+  };
 }
 
 function computeConversion(amountNumber, from, to, ratesPayload) {
@@ -199,8 +263,8 @@ function computeConversion(amountNumber, from, to, ratesPayload) {
 
   // Convert: from -> base -> to
   const amountInBase = amountNumber / rateBaseToFrom;
-  const converted = amountInBase * rateBaseToTo;
-  return converted;
+  const convertedValue = amountInBase * rateBaseToTo;
+  return convertedValue;
 }
 
 // PUBLIC_INTERFACE
@@ -221,8 +285,7 @@ function App() {
 
   const amountNumber = useMemo(() => {
     if (amount === "") return NaN;
-    const n = Number(amount);
-    return n;
+    return Number(amount);
   }, [amount]);
 
   const amountValidation = useMemo(() => {
@@ -242,7 +305,7 @@ function App() {
     return Array.from(set).sort();
   }, [fromCurrency, toCurrency]);
 
-  // Load initial rates for the initial base (we use fromCurrency as base to simplify later conversions).
+  // Load initial rates for the base (we use fromCurrency as base to simplify conversions).
   useEffect(() => {
     let cancelled = false;
 
@@ -282,7 +345,6 @@ function App() {
   }, [amountNumber, fromCurrency, toCurrency, ratesPayload]);
 
   const onSwap = async () => {
-    // Swap currencies and keep UX snappy. Rates will re-fetch due to fromCurrency change.
     setStatusMessage("");
     setErrorMessage("");
     setConverted(null);
@@ -322,13 +384,6 @@ function App() {
       if (result.message) setStatusMessage(result.message);
     }
 
-    const computed = computeConversion(amountNumber, fromCurrency, toCurrency, {
-      ...ratesPayload,
-      base: fromCurrency,
-    });
-
-    // Note: if ratesPayload.base is fromCurrency already, this works as expected.
-    // If not, we just refreshed above.
     const finalComputed = computeConversion(amountNumber, fromCurrency, toCurrency, ratesPayload);
 
     if (finalComputed == null) {
@@ -342,7 +397,7 @@ function App() {
   const apiInfo = useMemo(() => {
     const apiBase = getApiBaseUrl();
     if (apiBase) return `Rates source: ${apiBase}`;
-    return "Rates source: exchangerate.host (public fallback)";
+    return "Rates source: Frankfurter (fallback to ExchangeRate-API)";
   }, []);
 
   return (
@@ -409,20 +464,6 @@ function App() {
                 </button>
               </div>
 
-              <div className="field field-converted">
-                <label className="label" htmlFor="converted-output">
-                  Converted
-                </label>
-                <output
-                  id="converted-output"
-                  className="output"
-                  aria-live="polite"
-                  aria-label="Converted amount"
-                >
-                  {converted == null ? "—" : formatConvertedAmount(converted)}
-                </output>
-              </div>
-
               <div className="field field-currency">
                 <label className="label" htmlFor="to-select">
                   To
@@ -454,6 +495,20 @@ function App() {
                   {isLoadingRates ? "Loading…" : "Convert"}
                 </button>
               </div>
+
+              <div className="field field-converted">
+                <label className="label" htmlFor="converted-output">
+                  Converted
+                </label>
+                <output
+                  id="converted-output"
+                  className="output"
+                  aria-live="polite"
+                  aria-label="Converted amount"
+                >
+                  {converted == null ? "—" : formatConvertedAmount(converted)}
+                </output>
+              </div>
             </div>
 
             <div className="messages" aria-live="polite">
@@ -469,15 +524,9 @@ function App() {
                 </div>
               ) : null}
 
-              {!errorMessage && !statusMessage ? (
-                <div className="meta" role="note">
-                  {apiInfo}
-                </div>
-              ) : (
-                <div className="meta" role="note">
-                  {apiInfo}
-                </div>
-              )}
+              <div className="meta" role="note">
+                {apiInfo}
+              </div>
             </div>
           </form>
         </section>
